@@ -11,7 +11,8 @@ services:
       - ./client:/app
       - client_node_modules:/app/node_modules
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     command: npm run dev -- --host 0.0.0.0
 
   server:
@@ -22,7 +23,7 @@ services:
       - "${SERVER_PORT:-8000}:8000"
     environment:
       DATABASE_URL: "${DATABASE_URL:-postgresql+psycopg://postgres:postgres@db:5432/task_tracker}"
-      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:5173}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
       APP_ENV: "${APP_ENV:-development}"
     volumes:
       - ./server:/app
@@ -30,6 +31,16 @@ services:
       db:
         condition: service_healthy
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health').read()
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
 
   db:
     image: postgres:16-alpine

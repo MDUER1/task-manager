@@ -1,6 +1,9 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { createTask, fetchHealth, fetchTasks, type HealthResponse, type Task } from "./api";
 import "./styles.css";
+
+const MAX_STARTUP_RETRIES = 5;
+const STARTUP_RETRY_DELAY_MS = 1500;
 
 const initialHealth: HealthResponse = {
   status: "checking",
@@ -15,12 +18,31 @@ export default function App() {
   const [priority, setPriority] = useState<Task["priority"]>("medium");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const retryTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     void loadDashboard();
+
+    return () => {
+      clearScheduledReload();
+    };
   }, []);
 
-  async function loadDashboard() {
+  function clearScheduledReload() {
+    if (retryTimeoutRef.current !== null) {
+      window.clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
+  }
+
+  function scheduleReload(attempt: number) {
+    clearScheduledReload();
+    retryTimeoutRef.current = window.setTimeout(() => {
+      void loadDashboard(attempt);
+    }, STARTUP_RETRY_DELAY_MS);
+  }
+
+  async function loadDashboard(attempt = 0) {
     const [healthResult, taskResult] = await Promise.allSettled([fetchHealth(), fetchTasks()]);
 
     if (healthResult.status === "fulfilled") {
@@ -32,6 +54,7 @@ export default function App() {
     }
 
     if (healthResult.status === "fulfilled" && taskResult.status === "fulfilled") {
+      clearScheduledReload();
       setError(null);
       return;
     }
@@ -40,6 +63,13 @@ export default function App() {
       .filter((result): result is PromiseRejectedResult => result.status === "rejected")
       .map((result) => (result.reason instanceof Error ? result.reason.message : "Unable to load the application."));
 
+    if (attempt < MAX_STARTUP_RETRIES) {
+      setError(`Waiting for the API to finish starting. ${errors[0] ?? "Retrying shortly."}`);
+      scheduleReload(attempt + 1);
+      return;
+    }
+
+    clearScheduledReload();
     setError(errors[0] ?? "Unable to load the application.");
   }
 
