@@ -21,14 +21,26 @@ export default function App() {
   }, []);
 
   async function loadDashboard() {
-    try {
-      const [healthResult, taskResult] = await Promise.all([fetchHealth(), fetchTasks()]);
-      setHealth(healthResult);
-      setTasks(taskResult);
-      setError(null);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load the application.");
+    const [healthResult, taskResult] = await Promise.allSettled([fetchHealth(), fetchTasks()]);
+
+    if (healthResult.status === "fulfilled") {
+      setHealth(healthResult.value);
     }
+
+    if (taskResult.status === "fulfilled") {
+      setTasks(taskResult.value);
+    }
+
+    if (healthResult.status === "fulfilled" && taskResult.status === "fulfilled") {
+      setError(null);
+      return;
+    }
+
+    const errors = [healthResult, taskResult]
+      .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+      .map((result) => (result.reason instanceof Error ? result.reason.message : "Unable to load the application."));
+
+    setError(errors[0] ?? "Unable to load the application.");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

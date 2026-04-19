@@ -25,7 +25,13 @@ async function readJson<T>(response: Response): Promise<T> {
 
 export async function fetchHealth(): Promise<HealthResponse> {
   const response = await fetch(`${API_BASE_URL}/health`);
-  return readJson<HealthResponse>(response);
+  const payload = (await response.json()) as HealthResponse;
+
+  if (!response.ok && response.status !== 503) {
+    throw new Error(`Request failed with status ${response.status}`);
+  }
+
+  return payload;
 }
 
 export async function fetchTasks(): Promise<Task[]> {
