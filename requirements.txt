@@ -1,0 +1,6 @@
+# Packages used for running the app
+fastapi[standard] # Installs the main API framework with [standard] installs common extras
+sqlalchemy # Installs the python database toolkit. The layer between FastAPI and PostgreSQL
+psycopg[binary] # The PostgreSQL driver that allows python to connect to a Postgres database
+alembic # Used for database schema migrations over time
+pydantic-settings # Used to manage application setting for env variables

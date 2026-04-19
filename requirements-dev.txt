@@ -1,0 +1,13 @@
+# Extra packages for testing
+-r requirements.txt # Runs the major packages for the app
+pytest # Main testing framework
+httpx # Used for tests against your API and a HTTP client library
+pytest-cov # Adds coverage reporting to pytest, with coverage being how much of the code was exercised
+ruff # lint + format
+
+
+
+
+
+
+
